@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101b2b">
+<title>Dragon Tiger Analyzer</title>
+<style>
+:root{--bg:#0b1422;--panel:#142238;--panel2:#1b2d46;--gold:#e8b64d;--muted:#aab8cc;--white:#f7f9fc}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:760px;margin:auto;padding:18px}.head{text-align:center;padding:18px 8px}.head h1{margin:0;color:var(--gold);font-size:28px}.sub{color:var(--muted);margin-top:6px}
+.panel{background:var(--panel);border:1px solid #293c56;border-radius:16px;padding:16px;margin:14px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap}.stat{flex:1;min-width:105px;text-align:center;border-radius:13px;padding:15px 8px;background:var(--panel2)}
+.stat .num{font-size:28px;font-weight:800}.dragon{border-top:4px solid #d45c4d}.tiger{border-top:4px solid #4b9ed0}.tie{border-top:4px solid #b5a0e8}
+button,.filebtn,select{border:0;border-radius:11px;padding:13px 15px;font-size:15px;font-weight:700;cursor:pointer}
+button{background:var(--gold);color:#182131}.choice{flex:1;min-width:90px;color:white}.choice.d{background:#87392f}.choice.t{background:#205b7e}.choice.x{background:#62518b}
+.secondary{background:#2a3d57;color:white}.danger{background:#713a3a;color:white}.full{width:100%;margin-top:10px}
+small,.muted{color:var(--muted)}h2{font-size:18px;margin:0 0 12px}#history{display:flex;gap:7px;flex-wrap:wrap}.chip{padding:7px 10px;border-radius:9px;font-size:13px;background:#273b56}.chip.d{background:#71372f}.chip.t{background:#205b7e}.chip.x{background:#554779}
+canvas{width:100%;height:190px;background:#101d30;border-radius:10px}
+input[type=file]{display:none}.toolbar button{flex:1}.note{font-size:12px;color:var(--muted);line-height:1.5}
+label{display:block;margin:8px 0;color:var(--muted)}select{background:#263a54;color:white}
+</style></head>
+<body><main>
+<header class="head"><h1>🐉 DRAGON TIGER 🐯</h1><div class="sub">AI-style Statistics • ڈریگن ٹائیگر تجزیہ</div></header>
+<section class="panel">
+ <div class="row">
+  <div class="stat dragon"><div>🐉 DRAGON</div><div class="num" id="dCount">0</div><small id="dPct">0%</small></div>
+  <div class="stat tiger"><div>🐯 TIGER</div><div class="num" id="tCount">0</div><small id="tPct">0%</small></div>
+  <div class="stat tie"><div>🤝 TIE</div><div class="num" id="xCount">0</div><small id="xPct">0%</small></div>
+ </div>
+ <p class="muted" style="text-align:center">کل راؤنڈز / Total rounds: <b id="total">0</b></p>
+</section>
+<section class="panel">
+ <h2>نیا نتیجہ درج کریں / Add result</h2>
+ <div class="row">
+  <button class="choice d" onclick="add('Dragon')">🐉 Dragon<br>ڈریگن</button>
+  <button class="choice t" onclick="add('Tiger')">🐯 Tiger<br>ٹائیگر</button>
+  <button class="choice x" onclick="add('Tie')">🤝 Tie<br>برابر</button>
+ </div>
+ <p class="note">ہر راؤنڈ کا اصل نتیجہ دستی طور پر درج کریں۔ یہ ٹول شرط یا جیت کی پیش گوئی نہیں کرتا۔</p>
+</section>
+<section class="panel">
+ <h2>پیٹرن تجزیہ / Pattern analysis</h2>
+ <div id="analysis" class="muted">ریکارڈ شامل کریں تاکہ اعدادوشمار دکھائے جا سکیں۔</div>
+ <p class="note">Past results do not determine the next independent result. Percentages describe recorded history only.</p>
+</section>
+<section class="panel">
+ <h2>نتائج کا گراف / Results chart</h2><canvas id="chart" width="700" height="190"></canvas>
+</section>
+<section class="panel">
+ <h2>ہسٹری / Recent history</h2><div id="history" class="muted">No results yet / ابھی کوئی نتیجہ نہیں</div>
+ <button class="secondary full" onclick="undo()">آخری نتیجہ واپس کریں / Undo last</button>
+</section>
+<section class="panel">
+ <h2>ڈیٹا بیک اپ / Data backup</h2>
+ <div class="row toolbar">
+  <button class="secondary" onclick="backup()">Export JSON</button>
+  <label class="filebtn secondary" style="text-align:center;flex:1;margin:0">Import JSON<input type="file" accept=".json,application/json" onchange="restore(event)"></label>
+ </div>
+ <p class="note">Offline: ریکارڈ اسی فون کے براؤزر میں محفوظ ہوتا ہے۔ Online: بیک اپ فائل کو انٹرنیٹ کے ذریعے محفوظ یا دوسرے فون پر منتقل کر سکتے ہیں۔ حقیقی خودکار cloud sync کے لیے الگ server/account درکار ہوگا۔</p>
+ <button class="danger full" onclick="clearAll()">تمام ریکارڈ حذف کریں / Clear all</button>
+</section>
+<footer class="note" style="text-align:center;padding:10px">Offline-first demo • Urdu + English</footer>
+</main>
+<script>
+const KEY='dt_analyzer_v1';let results=[];
+try{results=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(results))results=[]}catch(e){results=[]}
+const labels={Dragon:'ڈریگن',Tiger:'ٹائیگر',Tie:'ٹائی'};
+function save(){localStorage.setItem(KEY,JSON.stringify(results));render()}
+function add(v){results.push(v);save()}
+function undo(){results.pop();save()}
+function clearAll(){if(confirm('Delete all saved results? / کیا تمام ریکارڈ حذف کریں؟')){results=[];save()}}
+function pct(n,total){return total?Math.round(n/total*100):0}
+function render(){
+ const n=results.length,d=results.filter(x=>x==='Dragon').length,t=results.filter(x=>x==='Tiger').length,x=results.filter(x=>x==='Tie').length;
+ document.getElementById('dCount').textContent=d;document.getElementById('tCount').textContent=t;document.getElementById('xCount').textContent=x;
+ document.getElementById('dPct').textContent=pct(d,n)+'%';document.getElementById('tPct').textContent=pct(t,n)+'%';document.getElementById('xPct').textContent=pct(x,n)+'%';document.getElementById('total').textContent=n;
+ const h=document.getElementById('history');h.innerHTML='';
+ if(!n)h.textContent='No results yet / ابھی کوئی نتیجہ نہیں';
+ results.slice(-30).reverse().forEach((v,i)=>{let s=document.createElement('span');s.className='chip '+(v==='Dragon'?'d':v==='Tiger'?'t':'x');s.textContent=(n-i)+'. '+labels[v];h.appendChild(s)});
+ const a=document.getElementById('analysis');
+ if(!n)a.textContent='ریکارڈ شامل کریں تاکہ اعدادوشمار دکھائے جا سکیں۔';
+ else{
+  const last=results.slice(-5),counts={Dragon:0,Tiger:0,Tie:0};last.forEach(v=>counts[v]++);
+  const streak=results.slice().reverse().findIndex(v=>v!==results[results.length-1])+1;
+  const run=streak===0?results.length:streak;
+  a.innerHTML=`ریکارڈ شدہ نتائج میں <b>${labels[d>=t?'Dragon':'Tiger']}</b> کی تعداد زیادہ ہے (ٹائی شامل نہیں)۔<br>آخری 5 راؤنڈ: Dragon ${counts.Dragon}، Tiger ${counts.Tiger}، Tie ${counts.Tie}<br>موجودہ مسلسل سلسلہ: ${labels[results[results.length-1]]} × ${run}`;
+ }
+ draw(d,t,x);
+}
+function draw(d,t,x){const c=document.getElementById('chart'),ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);const vals=[d,t,x],names=['Dragon','Tiger','Tie'],cols=['#d45c4d','#4b9ed0','#b5a0e8'],max=Math.max(1,...vals);ctx.font='20px sans-serif';vals.forEach((v,i)=>{let y=25+i*55,w=(v/max)*470;ctx.fillStyle='#aab8cc';ctx.fillText(names[i]+' '+v,12,y+20);ctx.fillStyle=cols[i];ctx.fillRect(170,y,Math.max(3,w),27)})}
+function backup(){const blob=new Blob([JSON.stringify({app:'Dragon Tiger Analyzer',version:1,results},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dragon-tiger-backup.json';a.click();URL.revokeObjectURL(a.href)}
+function restore(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const data=JSON.parse(r.result),arr=Array.isArray(data)?data:data.results;if(!Array.isArray(arr)||!arr.every(v=>['Dragon','Tiger','Tie'].includes(v)))throw Error();results=arr;save();alert('Backup imported / بیک اپ بحال ہوگیا')}catch(err){alert('Invalid backup file / غلط فائل')}};r.readAsText(f);e.target.value=''}
+render();
+</script></body></html>
